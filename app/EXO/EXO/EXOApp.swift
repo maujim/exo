@@ -47,8 +47,15 @@ struct EXOApp: App {
         _thunderboltBridgeService = StateObject(wrappedValue: thunderboltBridge)
         _settingsWindowController = StateObject(wrappedValue: SettingsWindowController())
         enableLaunchAtLoginIfNeeded()
-        // Install LaunchDaemon to disable Thunderbolt Bridge on startup (prevents network loops)
-        NetworkSetupHelper.promptAndInstallIfNeeded()
+        // Install LaunchDaemon to disable Thunderbolt Bridge on startup (prevents network loops).
+        // This helper is tuned for newer macOS networking behavior and can be disruptive on macOS 15.
+        if #available(macOS 26, *) {
+            NetworkSetupHelper.promptAndInstallIfNeeded()
+        } else {
+            Logger(subsystem: "io.exo.EXO", category: "NetworkSetup").info(
+                "Skipping automatic network setup daemon install on macOS < 26"
+            )
+        }
         // Check local network access periodically (warning disappears when user grants permission)
         localNetwork.startPeriodicChecking(interval: 10)
         controller.scheduleLaunch(after: 5)

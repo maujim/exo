@@ -278,7 +278,15 @@ final class ExoProcessController: ObservableObject {
     private func makeEnvironment(for runtimeURL: URL) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["EXO_RUNTIME_DIR"] = runtimeURL.path
-        environment["EXO_LIBP2P_NAMESPACE"] = computeNamespace()
+
+        // Match CLI behavior by default: only set namespace when explicitly configured.
+        // This avoids version/build-tag based network partitioning across app builds.
+        if let namespace = configuredNamespace() {
+            environment["EXO_LIBP2P_NAMESPACE"] = namespace
+        } else {
+            environment.removeValue(forKey: "EXO_LIBP2P_NAMESPACE")
+        }
+
         if !hfToken.isEmpty {
             environment["HF_TOKEN"] = hfToken
         }
@@ -318,22 +326,9 @@ final class ExoProcessController: ObservableObject {
         return environment
     }
 
-    private func buildTag() -> String {
-        if let tag = Bundle.main.infoDictionary?["EXOBuildTag"] as? String, !tag.isEmpty {
-            return tag
-        }
-        if let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-            !short.isEmpty
-        {
-            return short
-        }
-        return "dev"
-    }
-
-    private func computeNamespace() -> String {
-        let base = buildTag()
-        let custom = customNamespace.trimmingCharacters(in: .whitespaces)
-        return custom.isEmpty ? base : custom
+    private func configuredNamespace() -> String? {
+        let custom = customNamespace.trimmingCharacters(in: .whitespacesAndNewlines)
+        return custom.isEmpty ? nil : custom
     }
 }
 
